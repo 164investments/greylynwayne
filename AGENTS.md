@@ -21,7 +21,7 @@ The marketing and lead site for Greylyn Wayne, Jody Wallace's home staging and i
 - **Reading leads:** PostgREST `/rest/v1/website_leads` with the service-role key.
 - **Writes outside the site:** each lead is emailed through Greylyn Wayne's own Resend account, from `leads@greylynwayne.com` to `design@greylynwayne.com`. Leads also go to Meta's server-side Conversions API.
 - **Guest-facing content:** no VRM guests. The whole site is public marketing copy.
-- **Secrets:** Vercel environment variables (production and preview); [ARCHITECTURE.md](ARCHITECTURE.md) §3 and §7 list the names. Set them through the Vercel API, not by piping into `vercel env add`, and `.trim()` every read: a trailing newline silently breaks inlined `NEXT_PUBLIC_*` scripts. Never expose the service-role key or `META_CAPI_TOKEN` as `NEXT_PUBLIC_*`.
+- **Secrets:** Vercel environment variables (production and preview); [ARCHITECTURE.md](ARCHITECTURE.md) §3 and §7 list the names. Set them through the Vercel API, not by piping into `vercel env add`, and `.trim()` every read: a trailing newline silently breaks inlined `NEXT_PUBLIC_*` scripts. Never give this site the ops database’s service-role key, and never expose `META_CAPI_TOKEN` as `NEXT_PUBLIC_*`.
 
 ## Commands
 
