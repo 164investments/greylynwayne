@@ -33,6 +33,7 @@ type LeadTrackingContext = {
 };
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
+const LEAD_STORE_ENDPOINT = "https://ops.greylynwayne.com/api/webhooks/website-lead";
 const DEFAULT_TO = "design@greylynwayne.com";
 
 const TURNSTILE_VERIFY_ENDPOINT =
@@ -255,19 +256,21 @@ async function fireCapiLead(data: LeadPayload, request: Request): Promise<void> 
 }
 
 /**
- * Durable first-party record of the lead in Supabase (greylynwayne-admin
- * project, `website_leads` table). Best-effort and fully decoupled from the
- * email path: a DB failure never blocks the Resend send, and vice versa. Runs
- * server-side with the service-role key (table is RLS-locked to service-role).
+ * Durable first-party record of the lead, saved by GW Ops into its
+ * `website_leads` table. Best-effort and fully decoupled from the email path: a
+ * failure here never blocks the Resend send, and vice versa. This site holds a
+ * secret that can only add a lead, never the database's own key.
  */
 async function persistLead(
   data: LeadPayload,
   request: Request,
   clientIp: string,
 ): Promise<void> {
-  const url = process.env.SUPABASE_URL?.trim();
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!url || !key) return; // not configured — skip silently; email still sends
+  const secret = process.env.WEBSITE_LEAD_SECRET?.trim();
+  if (!secret) {
+    console.error("[lead] WEBSITE_LEAD_SECRET not set; lead emailed but not saved");
+    return;
+  }
 
   const t = data.tracking || {};
   const fullName =
@@ -290,15 +293,14 @@ async function persistLead(
   };
 
   try {
-    const res = await fetch(`${url}/rest/v1/website_leads`, {
+    const res = await fetch(LEAD_STORE_ENDPOINT, {
       method: "POST",
       headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
+        Authorization: `Bearer ${secret}`,
         "Content-Type": "application/json",
-        Prefer: "return=minimal",
       },
       body: JSON.stringify(row),
+      signal: AbortSignal.timeout(8_000), // the visitor is waiting, and the email still has to go
     });
     if (!res.ok) {
       console.error(`[lead] DB persist failed ${res.status}: ${await res.text()}`);
